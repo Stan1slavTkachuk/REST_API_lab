@@ -1,21 +1,31 @@
-from uuid import UUID, uuid4
-from .models import db_books
-from typing import List, Optional, Dict
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, delete
+from .models import BookModel
+from uuid import UUID
+from typing import List
 
 class BookRepository:
-    async def get_all(self) -> List[Dict]:
-        return db_books
+    def __init__(self, session: AsyncSession):
+        self.session = session
 
-    async def get_by_id(self, book_id: UUID) -> Optional[Dict]:
-        return next((book for book in db_books if book["id"] == book_id), None)
+    async def get_all(self, limit: int, offset: int) -> List[BookModel]:
+        query = select(BookModel).offset(offset).limit(limit)
+        result = await self.session.execute(query)
+        return result.scalars().all()
 
-    async def add(self, book_data: Dict) -> Dict:
-        book_data["id"] = uuid4()
-        db_books.append(book_data)
-        return book_data
+    async def get_by_id(self, book_id: UUID):
+        query = select(BookModel).where(BookModel.id == book_id)
+        result = await self.session.execute(query)
+        return result.scalar_one_or_none()
 
-    async def delete(self, book_id: UUID) -> bool:
-        global db_books
-        initial_len = len(db_books)
-        db_books[:] = [b for b in db_books if b["id"] != book_id]
-        return len(db_books) < initial_len
+    async def add(self, book_data: dict):
+        new_book = BookModel(**book_data)
+        self.session.add(new_book)
+        await self.session.commit()
+        await self.session.refresh(new_book)
+        return new_book
+
+    async def delete(self, book_id: UUID):
+        query = delete(BookModel).where(BookModel.id == book_id)
+        await self.session.execute(query)
+        await self.session.commit()

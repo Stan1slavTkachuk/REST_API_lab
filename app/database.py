@@ -1,0 +1,15 @@
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.orm import DeclarativeBase
+
+# 'db' — це назва сервісу з нашого майбутнього docker-compose
+DATABASE_URL = "postgresql+asyncpg://user:password@db:5432/library_db"
+
+engine = create_async_engine(DATABASE_URL)
+async_session = async_sessionmaker(engine, expire_on_commit=False)
+
+class Base(DeclarativeBase):
+    pass
+
+async def get_db():
+    async with async_session() as session:
+        yield session

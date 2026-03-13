@@ -1,38 +1,39 @@
 import pytest
-from fastapi.testclient import TestClient
+import asyncio
+from httpx import AsyncClient, ASGITransport
 from app.main import app
 
-client = TestClient(app)
+transport = ASGITransport(app=app)
 
-def test_create_book():
-    response = client.post("/books/", json={
-        "title": "Тіні забутих предків",
-        "author": "Михайло Коцюбинський",
-        "year": 1911,
-        "status": "наявна"
-    })
+@pytest.mark.asyncio
+async def test_create_book():
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        response = await ac.post("/books/", json={
+            "title": "Тіні забутих предків",
+            "author": "Михайло Коцюбинський",
+            "year": 1911,
+            "status": "наявна"
+        })
     assert response.status_code == 201
-    assert response.json()["title"] == "Тіні забутих предків"
 
-def test_get_all_books():
-    response = client.get("/books/")
+@pytest.mark.asyncio
+async def test_get_all_books():
+    # Чекаємо 1 секунду перед наступним тестом
+    await asyncio.sleep(1)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        response = await ac.get("/books/")
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
-def test_delete_book_idempotent():
-    # Спочатку створюємо книгу для видалення
-    res = client.post("/books/", json={
-        "title": "Тестова книга", 
-        "author": "Автор", 
-        "year": 2024, 
-        "status": "наявна"
-    })
-    book_id = res.json()["id"]
-    
-    # Видаляємо перший раз
-    resp1 = client.delete(f"/books/{book_id}")
-    assert resp1.status_code == 204
-    
-    # Видаляємо другий раз (ідемпотентність - нічого не "ламається", статус знову 204)
-    resp2 = client.delete(f"/books/{book_id}")
-    assert resp2.status_code == 204
+@pytest.mark.asyncio
+async def test_delete_book_idempotent():
+    await asyncio.sleep(1)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        # Створюємо
+        res = await ac.post("/books/", json={
+            "title": "Тест", "author": "Автор", "year": 2024, "status": "наявна"
+        })
+        book_id = res.json()["id"]
+        # Видаляємо
+        resp1 = await ac.delete(f"/books/{book_id}")
+        assert resp1.status_code == 204

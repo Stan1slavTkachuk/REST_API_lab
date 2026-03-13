@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict # Додав ConfigDict для нових версій Pydantic
 from uuid import UUID
 from enum import Enum
 from typing import Optional
@@ -19,3 +19,6 @@ class BookCreate(BookBase):
 
 class Book(BookBase):
     id: UUID
+
+    # Цей блок МАЄ бути тут, щоб Pydantic міг читати дані з SQLAlchemy
+    model_config = ConfigDict(from_attributes=True)
